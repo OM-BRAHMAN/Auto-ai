@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -35,6 +38,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Publish Direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk OM-Video-Manager.apk
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk OM-Video-Manager.apk --clobber
+          else
+            gh release create latest-apk OM-Video-Manager.apk \
+              --title "OM Video Manager (Latest APK)" \
+              --notes "Direct installable Android APK (uncompressed single APK, minSdk 24)."
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
