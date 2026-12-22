@@ -24,6 +24,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+          cache-disabled: true
 
       - name: Prepare Android SDK licenses, keystore, and env
         run: |
@@ -38,9 +39,11 @@ jobs:
           # Runner already has JDK 21 via setup-java, so skip foojay toolchain download plugin in CI
           sed -i '/foojay-resolver-convention/d' settings.gradle.kts
 
-          if [ -f debug.keystore.base64 ]; then
+          if [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+          fi
+          if [ ! -s debug.keystore ]; then
+            rm -f debug.keystore
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
@@ -50,7 +53,14 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          gradle :app:assembleDebug --no-daemon --stacktrace
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --no-build-cache \
+            --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
+            --console=plain \
+            --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
