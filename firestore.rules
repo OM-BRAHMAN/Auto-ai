@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.sourceType in ['UPLOAD', 'YOUTUBE_LINK', 'INSTAGRAM_LINK'] &&
+        data.sourceUriOrUrl is string && data.sourceUriOrUrl.size() <= 1000 &&
+        data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+        data.sourceWidth is int && data.sourceWidth >= 0 && data.sourceWidth <= 16384 &&
+        data.sourceHeight is int && data.sourceHeight >= 0 && data.sourceHeight <= 16384 &&
+        data.status in ['IMPORTED', 'ANALYZING', 'EDITED', 'READY_TO_PUBLISH', 'PUBLISHED', 'FAILED'] &&
+        data.editSummary is string && data.editSummary.size() <= 2000 &&
+        data.colorPreset in ['CINEMATIC_CYAN', 'VIBRANT_CREATOR', 'STUDIO_CLEAN', 'NONE'] &&
+        data.musicMood in ['SYNTH_PULSE', 'AMBIENT_TECH', 'CHILL_LOFI', 'NONE'] &&
+        data.removePauses is bool &&
+        data.enableSubtitles is bool &&
+        data.enableIntroOutro is bool &&
+        data.enableAudioBoost is bool &&
+        data.introTitle is string && data.introTitle.size() <= 120 &&
+        data.outroCallToAction is string && data.outroCallToAction.size() <= 120 &&
+        data.export16x9Path is string && data.export16x9Path.size() <= 500 &&
+        data.export9x16Path is string && data.export9x16Path.size() <= 500 &&
+        data.export1x1Path is string && data.export1x1Path.size() <= 500 &&
+        data.thumbnailPath is string && data.thumbnailPath.size() <= 500 &&
+        data.reelCoverPath is string && data.reelCoverPath.size() <= 500 &&
+        data.ytTitle is string && data.ytTitle.size() <= 120 &&
+        data.ytDescription is string && data.ytDescription.size() <= 5000 &&
+        isBoundedStringList(data.ytTags, 25) &&
+        isBoundedStringList(data.ytHashtags, 20) &&
+        data.ytChapters is string && data.ytChapters.size() <= 3000 &&
+        data.ytPinnedComment is string && data.ytPinnedComment.size() <= 1000 &&
+        data.igCaption is string && data.igCaption.size() <= 2200 &&
+        isBoundedStringList(data.igHashtags, 30) &&
+        data.igShortDesc is string && data.igShortDesc.size() <= 500 &&
+        data.igCoverText is string && data.igCoverText.size() <= 100 &&
+        data.igEngagementCaption is string && data.igEngagementCaption.size() <= 500 &&
+        data.subtitlesJson is string && data.subtitlesJson.size() <= 12000 &&
+        data.trimSegmentsJson is string && data.trimSegmentsJson.size() <= 8000;
+    }
+
+    function isValidSchedule(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.projectId) &&
+        data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 140 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM'] &&
+        data.privacyStatus in ['PUBLIC', 'UNLISTED', 'PRIVATE', 'REELS_FEED'] &&
+        data.scheduledForEpochMs is int && data.scheduledForEpochMs >= 0 &&
+        data.publishStatus in ['SCHEDULED', 'APPROVED', 'PUBLISHING', 'PUBLISHED', 'EXPORTED_FALLBACK', 'FAILED'] &&
+        data.remoteMediaId is string && data.remoteMediaId.size() <= 200 &&
+        data.remoteUrl is string && data.remoteUrl.size() <= 500 &&
+        data.statusDetail is string && data.statusDetail.size() <= 500 &&
+        data.approvedByCreator is bool;
+    }
+
+    function isValidAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM'] &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 100 &&
+        data.accountType in ['YOUTUBE_CHANNEL', 'IG_BUSINESS', 'IG_CREATOR', 'IG_PERSONAL_UNSUPPORTED'] &&
+        data.connectionState in ['CONNECTED', 'OAUTH_UNCONFIGURED', 'UNSUPPORTED_ACCOUNT', 'DISCONNECTED'] &&
+        data.capabilityNote is string && data.capabilityNote.size() <= 400 &&
+        data.subscribersOrFollowers is int && data.subscribersOrFollowers >= 0 &&
+        data.totalViews is int && data.totalViews >= 0;
+    }
+
+    function isValidPreferences(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.defaultExportResolution in ['720P', '1080P', '4K'] &&
+        data.defaultMusicMood in ['SYNTH_PULSE', 'AMBIENT_TECH', 'CHILL_LOFI', 'NONE'] &&
+        data.autoGenerateSubtitles is bool &&
+        data.autoGenerateThumbnails is bool;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /projects/{projectId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'sourceType', 'sourceUriOrUrl', 'durationMs',
+            'sourceWidth', 'sourceHeight', 'status', 'editSummary', 'colorPreset',
+            'musicMood', 'removePauses', 'enableSubtitles', 'enableIntroOutro',
+            'enableAudioBoost', 'introTitle', 'outroCallToAction', 'export16x9Path',
+            'export9x16Path', 'export1x1Path', 'thumbnailPath', 'reelCoverPath',
+            'ytTitle', 'ytDescription', 'ytTags', 'ytHashtags', 'ytChapters',
+            'ytPinnedComment', 'igCaption', 'igHashtags', 'igShortDesc',
+            'igCoverText', 'igEngagementCaption', 'subtitlesJson', 'trimSegmentsJson',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'sourceType', 'sourceUriOrUrl', 'durationMs',
+            'sourceWidth', 'sourceHeight', 'status', 'editSummary', 'colorPreset',
+            'musicMood', 'removePauses', 'enableSubtitles', 'enableIntroOutro',
+            'enableAudioBoost', 'introTitle', 'outroCallToAction', 'export16x9Path',
+            'export9x16Path', 'export1x1Path', 'thumbnailPath', 'reelCoverPath',
+            'ytTitle', 'ytDescription', 'ytTags', 'ytHashtags', 'ytChapters',
+            'ytPinnedComment', 'igCaption', 'igHashtags', 'igShortDesc',
+            'igCoverText', 'igEngagementCaption', 'subtitlesJson', 'trimSegmentsJson',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidProject(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidProject(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'sourceType', 'sourceUriOrUrl', 'durationMs', 'sourceWidth',
+            'sourceHeight', 'status', 'editSummary', 'colorPreset', 'musicMood',
+            'removePauses', 'enableSubtitles', 'enableIntroOutro', 'enableAudioBoost',
+            'introTitle', 'outroCallToAction', 'export16x9Path', 'export9x16Path',
+            'export1x1Path', 'thumbnailPath', 'reelCoverPath', 'ytTitle',
+            'ytDescription', 'ytTags', 'ytHashtags', 'ytChapters', 'ytPinnedComment',
+            'igCaption', 'igHashtags', 'igShortDesc', 'igCoverText',
+            'igEngagementCaption', 'subtitlesJson', 'trimSegmentsJson', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /schedules/{scheduleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(scheduleId);
+        allow create: if isOwner(userId) &&
+          isValidId(scheduleId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll([
+            'userId', 'projectId', 'projectTitle', 'platform', 'privacyStatus',
+            'scheduledForEpochMs', 'publishStatus', 'remoteMediaId', 'remoteUrl',
+            'statusDetail', 'approvedByCreator', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'projectTitle', 'platform', 'privacyStatus',
+            'scheduledForEpochMs', 'publishStatus', 'remoteMediaId', 'remoteUrl',
+            'statusDetail', 'approvedByCreator', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidSchedule(incoming()) &&
+          exists(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId));
+
+        allow update: if isOwner(userId) &&
+          isValidId(scheduleId) &&
+          isValidSchedule(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'projectTitle', 'privacyStatus', 'scheduledForEpochMs',
+            'publishStatus', 'remoteMediaId', 'remoteUrl', 'statusDetail',
+            'approvedByCreator', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(scheduleId);
+      }
+
+      match /accounts/{accountId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow create: if isOwner(userId) &&
+          isValidId(accountId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll([
+            'userId', 'platform', 'handle', 'accountType', 'connectionState',
+            'capabilityNote', 'subscribersOrFollowers', 'totalViews', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'platform', 'handle', 'accountType', 'connectionState',
+            'capabilityNote', 'subscribersOrFollowers', 'totalViews', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidAccount(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(accountId) &&
+          isValidAccount(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().platform == existing().platform &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'handle', 'accountType', 'connectionState', 'capabilityNote',
+            'subscribersOrFollowers', 'totalViews', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /settings/{settingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow create: if isOwner(userId) &&
+          isValidId(settingId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll([
+            'userId', 'defaultExportResolution', 'defaultMusicMood',
+            'autoGenerateSubtitles', 'autoGenerateThumbnails', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'defaultExportResolution', 'defaultMusicMood',
+            'autoGenerateSubtitles', 'autoGenerateThumbnails', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidPreferences(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(settingId) &&
+          isValidPreferences(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'defaultExportResolution', 'defaultMusicMood',
+            'autoGenerateSubtitles', 'autoGenerateThumbnails', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+    }
+  }
+}

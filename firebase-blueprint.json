@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "AI video editing, thumbnail, and multi-platform copy project owned by a creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Project display title" },
+        "sourceType": { "type": "string", "enum": ["UPLOAD", "YOUTUBE_LINK", "INSTAGRAM_LINK"] },
+        "sourceUriOrUrl": { "type": "string", "description": "Local content URI or authorized source link" },
+        "durationMs": { "type": "integer", "description": "Source video duration in milliseconds" },
+        "sourceWidth": { "type": "integer", "description": "Source video width in pixels" },
+        "sourceHeight": { "type": "integer", "description": "Source video height in pixels" },
+        "status": { "type": "string", "enum": ["IMPORTED", "ANALYZING", "EDITED", "READY_TO_PUBLISH", "PUBLISHED", "FAILED"] },
+        "editSummary": { "type": "string", "description": "AI analysis summary of highlights and edits" },
+        "colorPreset": { "type": "string", "enum": ["CINEMATIC_CYAN", "VIBRANT_CREATOR", "STUDIO_CLEAN", "NONE"] },
+        "musicMood": { "type": "string", "enum": ["SYNTH_PULSE", "AMBIENT_TECH", "CHILL_LOFI", "NONE"] },
+        "removePauses": { "type": "boolean" },
+        "enableSubtitles": { "type": "boolean" },
+        "enableIntroOutro": { "type": "boolean" },
+        "enableAudioBoost": { "type": "boolean" },
+        "introTitle": { "type": "string" },
+        "outroCallToAction": { "type": "string" },
+        "export16x9Path": { "type": "string" },
+        "export9x16Path": { "type": "string" },
+        "export1x1Path": { "type": "string" },
+        "thumbnailPath": { "type": "string" },
+        "reelCoverPath": { "type": "string" },
+        "ytTitle": { "type": "string" },
+        "ytDescription": { "type": "string" },
+        "ytTags": { "type": "array" },
+        "ytHashtags": { "type": "array" },
+        "ytChapters": { "type": "string" },
+        "ytPinnedComment": { "type": "string" },
+        "igCaption": { "type": "string" },
+        "igHashtags": { "type": "array" },
+        "igShortDesc": { "type": "string" },
+        "igCoverText": { "type": "string" },
+        "igEngagementCaption": { "type": "string" },
+        "subtitlesJson": { "type": "string" },
+        "trimSegmentsJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "title", "sourceType", "sourceUriOrUrl", "status", "createdAt", "updatedAt"]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "Scheduled or published YouTube/Instagram release record requiring explicit creator approval.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectTitle": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM"] },
+        "privacyStatus": { "type": "string", "enum": ["PUBLIC", "UNLISTED", "PRIVATE", "REELS_FEED"] },
+        "scheduledForEpochMs": { "type": "integer" },
+        "publishStatus": { "type": "string", "enum": ["SCHEDULED", "APPROVED", "PUBLISHING", "PUBLISHED", "EXPORTED_FALLBACK", "FAILED"] },
+        "remoteMediaId": { "type": "string" },
+        "remoteUrl": { "type": "string" },
+        "statusDetail": { "type": "string" },
+        "approvedByCreator": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "projectTitle", "platform", "publishStatus", "approvedByCreator", "createdAt", "updatedAt"]
+    },
+    "ConnectedAccount": {
+      "title": "ConnectedAccount",
+      "description": "Authorized YouTube or Instagram account metadata (tokens remain encrypted on-device).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM"] },
+        "handle": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["YOUTUBE_CHANNEL", "IG_BUSINESS", "IG_CREATOR", "IG_PERSONAL_UNSUPPORTED"] },
+        "connectionState": { "type": "string", "enum": ["CONNECTED", "OAUTH_UNCONFIGURED", "UNSUPPORTED_ACCOUNT", "DISCONNECTED"] },
+        "capabilityNote": { "type": "string" },
+        "subscribersOrFollowers": { "type": "integer" },
+        "totalViews": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "handle", "accountType", "connectionState", "createdAt", "updatedAt"]
+    },
+    "CreatorPreferences": {
+      "title": "CreatorPreferences",
+      "description": "Creator studio export and automation preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "defaultExportResolution": { "type": "string", "enum": ["720P", "1080P", "4K"] },
+        "defaultMusicMood": { "type": "string", "enum": ["SYNTH_PULSE", "AMBIENT_TECH", "CHILL_LOFI", "NONE"] },
+        "autoGenerateSubtitles": { "type": "boolean" },
+        "autoGenerateThumbnails": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "defaultExportResolution", "defaultMusicMood", "autoGenerateSubtitles", "autoGenerateThumbnails", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "User-scoped video projects, AI edit plans, and copywriting packages."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "User-scoped content calendar and publishing history."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ConnectedAccount" },
+      "description": "User-scoped YouTube and Instagram account link status."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CreatorPreferences" },
+      "description": "User-scoped studio preferences."
+    }
+  }
+}
